@@ -6,4 +6,6 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 include_directories(.)
 
-add_executable(CSCI111_ColorVisionProject main.cpp)
+add_executable(CSCI111_ColorVisionProject main.cpp
+        color.cpp
+        color.h)
