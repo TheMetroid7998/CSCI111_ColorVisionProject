@@ -4,9 +4,15 @@
 
 ## Description
 
-### **Version 1.5**
+### **Version 1.6**
 
-This program compares two colors to determine a measurement of contrast and evaluate it according to WCAG 2.x standards.
+This program compares up to ten colors to determine a measurement of contrast and evaluate it according to WCAG 2.x standards.
+
+### New in v1.6:
+- Added support for more than two colors, up to ten.
+- Bumped CMAKE to C++20.
+- Refactored user data storage to utilize a more flexible object-oriented implementation.
+- Refactored input collection.
 
 ### New in v1.5:
 - Added support for loading colors from a text file.
@@ -29,6 +35,10 @@ This program compares two colors to determine a measurement of contrast and eval
 ## Example Output:
 ```
 This program will evaluate two colors based on WCAG 2.x.
+
+Enter how many colors you will evaluate:
+2
+
 Will you read your colors from a file [Y/N]?
 N
 
@@ -50,12 +60,16 @@ These colors have a decent amount of contrast.
 Process finished with exit code 0
 ```
 ```
-This program will evaluate two colors based on WCAG 2.x.
+This program will evaluate up to ten colors based on WCAG 2.x.
+
+Enter how many colors you will evaluate:
+2
+
 Will you read your colors from a file [Y/N]?
 Y
 
 Colors must be entered in a text document named 'colors.txt' in the root directory.
-Currently, only the first two colors found will be read from the file due to budget cuts.
+Currently, only the first ten colors found will be read from the file due to budget cuts.
 
 Read color '#78757b' from file "../colors.txt".
 Read color '157 34 53' from file "../colors.txt".

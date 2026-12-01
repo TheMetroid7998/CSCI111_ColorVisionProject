@@ -7,7 +7,6 @@
 #include <fstream>
 #include <filesystem>
 #include <ctime>
-
 using namespace std;
 
 bool file_preflight(bool& file_io, const filesystem::path& file_path);
@@ -17,8 +16,6 @@ void output_report (bool file_io, vector<Color> colors, double contrast_score);
 const filesystem::path DEFAULT_FILE_PATH ("../colors.txt");
 static constexpr int COLOR_VECTOR_LIMIT = 10;
 static int COLOR_VECTOR_SIZE = -1; // initialized to an invalid choice; should be equal to colors.size()
-
-
 static struct {
     double lvl_AAA = 7.0;
     double lvl_AA = 4.5;
@@ -30,8 +27,6 @@ static struct {
 int main() {
     cout << "\nThis program will evaluate up to " << COLOR_VECTOR_LIMIT << " colors based on WCAG 2.x.\n";
 
-    vector<Color> colors;
-
     do {
         cout << "Enter how many colors you will evaluate:\n";
         cin >> COLOR_VECTOR_SIZE;
@@ -40,6 +35,8 @@ int main() {
             cout << "[WARNING] You must enter an integer larger than 1 (current limit is 10 colors).\n";
         }
     } while (COLOR_VECTOR_SIZE < 2 || COLOR_VECTOR_SIZE > COLOR_VECTOR_LIMIT);
+
+    vector<Color> colors;
     for (int i = 0; i < COLOR_VECTOR_SIZE; i++) {
         colors.emplace_back(); // Creates a color object directly in the colors vector
         // COLOR_VECTOR_SIZE should be equal to colors.size()
@@ -104,9 +101,9 @@ int main() {
     cout << "\n[INFO] You have selected the following colors: ";
     for (int i = 0; i < COLOR_VECTOR_SIZE; i++) {
         if (i == COLOR_VECTOR_SIZE - 1) { // else colors.size() -1
-            cout << colors[0].rgb_channels[0] << " " << colors[0].rgb_channels[1] << " " << colors[0].rgb_channels[2] << "\n";
+            cout << colors[i].rgb_channels[0] << " " << colors[i].rgb_channels[1] << " " << colors[i].rgb_channels[2] << "\n";
         } else {
-            cout << colors[0].rgb_channels[0] << " " << colors[0].rgb_channels[1] << " " << colors[0].rgb_channels[2] << " and ";
+            cout << colors[i].rgb_channels[0] << " " << colors[i].rgb_channels[1] << " " << colors[i].rgb_channels[2] << " and ";
         }
     }
 
@@ -139,7 +136,7 @@ bool file_preflight(bool& file_io, const filesystem::path& file_path) {
         if (io_choice == 'Y' || io_choice == 'y') {
             file_io = true;
             cout << "Colors must be entered in a text document named 'colors.txt' in the root directory.\n"
-                "Currently, only the first two colors found will be read from the file due to budget cuts." << endl;
+                "Currently, only the first ten colors found will be read from the file due to budget cuts." << endl;
         } else if (io_choice == 'N' || io_choice == 'n') {
             file_io = false;
             return false;
@@ -197,7 +194,7 @@ double contrast_calculator(vector<Color> &colors) {
         color.srgb_channels[3] = (color.srgb_channels[0] * WCAG.r_lum) + (color.srgb_channels[1] * WCAG.g_lum) + (color.srgb_channels[2] * WCAG.b_lum);
     }
 
-    // TODO: Make a proper contrast calulation
+    // TODO: Make a proper contrast calculation
     // This is just a basic implementation that calculates the maximum possible contrast in the colors provided
     double color_contrast = (max(colors[0].srgb_channels[3], colors[COLOR_VECTOR_SIZE].srgb_channels[3]) + 0.05) / (min(colors[0].srgb_channels[3], colors[COLOR_VECTOR_SIZE].srgb_channels[3]) + 0.05);
     return color_contrast;
