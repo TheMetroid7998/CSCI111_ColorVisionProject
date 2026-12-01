@@ -1,11 +1,12 @@
 // Author: Jaz Salazar
 // See dev branch for additional documentation.
+#include "color.h"
 #include <iostream>
+#include <vector>
+#include <limits>
 #include <fstream>
 #include <filesystem>
-#include <vector>
 #include <ctime>
-#include "color.h"
 
 using namespace std;
 
@@ -14,8 +15,9 @@ double contrast_calculator(vector<Color> &colors);
 void output_report (bool file_io, vector<Color> colors, double contrast_score);
 
 const filesystem::path DEFAULT_FILE_PATH ("../colors.txt");
-//constexpr static int BASE_DEC = 10;
-//constexpr static int BASE_HEX = 16;
+static constexpr int COLOR_VECTOR_LIMIT = 10;
+static int COLOR_VECTOR_SIZE = -1; // initialized to an invalid choice; should be equal to colors.size()
+
 
 static struct {
     double lvl_AAA = 7.0;
@@ -26,20 +28,21 @@ static struct {
 } WCAG;
 
 int main() {
-    cout << "\nThis program will evaluate up to 10 colors based on WCAG 2.x.\n";
+    cout << "\nThis program will evaluate up to " << COLOR_VECTOR_LIMIT << " colors based on WCAG 2.x.\n";
 
     vector<Color> colors;
-    int color_vector_size = -1; // initialized to an invalid choice to keep loop running
+
     do {
         cout << "Enter how many colors you will evaluate:\n";
-        cin >> color_vector_size;
-        cin.ignore();
-        if (color_vector_size <= 0 || color_vector_size > 10) {
-            cout << "Please enter an integer.\n";
+        cin >> COLOR_VECTOR_SIZE;
+        cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // only accept first int chars
+        if (COLOR_VECTOR_SIZE <= 1 || COLOR_VECTOR_SIZE > COLOR_VECTOR_LIMIT) {
+            cout << "[WARNING] You must enter an integer larger than 1 (current limit is 10 colors).\n";
         }
-    } while (color_vector_size == -1);
-    for (int i = 0; i < color_vector_size; i++) {
+    } while (COLOR_VECTOR_SIZE < 2 || COLOR_VECTOR_SIZE > COLOR_VECTOR_LIMIT);
+    for (int i = 0; i < COLOR_VECTOR_SIZE; i++) {
         colors.emplace_back(); // Creates a color object directly in the colors vector
+        // COLOR_VECTOR_SIZE should be equal to colors.size()
     }
 
     bool file_io;
@@ -52,21 +55,26 @@ int main() {
             "Examples: '157 34 53', '0 0 0', '0x9D2235', '#75787b'\n\n";
     }
 
-    for (int i = 0; i < color_vector_size; i++) {
+    string color_input;
+    for (int i = 0; i < COLOR_VECTOR_SIZE; i++) {
         bool valid_color_format = false;
+        int format_base = 0; // initialized here so that it's reset with each loop
+        color_input.clear(); // clear color input string
+        cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // clear input buffer
 
         do {
-            string color_input;
-            int format_base = 0; // initialized here so that it's reset with each loop
-
             if (file_io) {
                 getline(user_color_file, color_input);
                 cout << "Read color '" << color_input << "' from file " << DEFAULT_FILE_PATH << ".\n" << endl;
             } else {
-                cout << "Enter color values in RGB or HEX format for Color " << i+1 << " of " << color_vector_size << ":\n";
+                cout << "Enter color values in RGB or HEX format for Color " << i+1 << " of " << COLOR_VECTOR_SIZE << ":" << endl;
                 getline(cin, color_input);
-                // if (!cin) {return 1}
-                cin.ignore();
+                //cout << "[DEBUG] Printing 'color_input' in 'main'...\n" << color_input << "\n";
+                if (!cin) {
+                    cout << "[ERROR]: 'std::cin' failed!\n";
+                    exit(4);
+                }
+                //cout << "[DEBUG] REprinting 'color_input' in 'main'...\n" << color_input << "\n";
             }
 
             if (!colors[i].input_preflight(color_input,format_base)) {
@@ -79,7 +87,7 @@ int main() {
             } else if (format_base == Color::BASE_DEC) {
                 valid_color_format = colors[i].rgb_validator(color_input);
             } else {
-                cout << "ERROR: Input format could not be determined!\n";
+                cout << "[ERROR]: Input format could not be determined!\n";
                 cout << "[DEBUG] The value of 'input_base' is invalid.\n";
                 exit(2);
             }
@@ -87,15 +95,20 @@ int main() {
             // label pointer used to skip validation if input fails basic checks
             bad_input:
             if (!valid_color_format) {
-                cout << "\nInvalid input. Please try again or edit your file.\n";
-                cout << "Examples of valid input: '157 34 53', '0 0 0', '0x9D2235', '#75787B'\n";
+                cout << "\n[WARNING] Invalid input. Please try again or edit your file.\n";
+                cout << "[INFO] Examples of valid input: '157 34 53', '0 0 0', '0x9D2235', '#75787B'\n";
             }
         } while (!valid_color_format);
     }
 
-    cout << "You have selected the following colors: "
-        << colors[0].rgb_channels[0] << " " << colors[0].rgb_channels[1] << " " << colors[0].rgb_channels[2] << " and "
-        << colors[1].rgb_channels[0] << " " << colors[1].rgb_channels[1] << " " << colors[1].rgb_channels[2] << "\n";
+    cout << "\n[INFO] You have selected the following colors: ";
+    for (int i = 0; i < COLOR_VECTOR_SIZE; i++) {
+        if (i == COLOR_VECTOR_SIZE - 1) { // else colors.size() -1
+            cout << colors[0].rgb_channels[0] << " " << colors[0].rgb_channels[1] << " " << colors[0].rgb_channels[2] << "\n";
+        } else {
+            cout << colors[0].rgb_channels[0] << " " << colors[0].rgb_channels[1] << " " << colors[0].rgb_channels[2] << " and ";
+        }
+    }
 
     double contrast_score = contrast_calculator(colors);
     cout << "Contrast Ratio: " << contrast_score << ":1\n";
@@ -105,7 +118,7 @@ int main() {
         cout << "\nThese colors have a good amount of contrast.\n";
     } else if (contrast_score >= WCAG.lvl_AA && contrast_score < WCAG.lvl_AAA) { // contrast between 4.5:1 & 7:1
         cout << "\nThese colors have a decent amount of contrast.\n";
-    } else { //contrast score < 3.0
+    } else { //contrast score < 4.5
         cout << "\nThese colors have very low contrast. You should pick some better colors.\n";
     }
 
@@ -186,7 +199,7 @@ double contrast_calculator(vector<Color> &colors) {
 
     // TODO: Make a proper contrast calulation
     // This is just a basic implementation that calculates the maximum possible contrast in the colors provided
-    double color_contrast = (max(colors[0].srgb_channels[3], colors[colors.size()].srgb_channels[3]) + 0.05) / (min(colors[0].srgb_channels[3], colors[colors.size()].srgb_channels[3]) + 0.05);
+    double color_contrast = (max(colors[0].srgb_channels[3], colors[COLOR_VECTOR_SIZE].srgb_channels[3]) + 0.05) / (min(colors[0].srgb_channels[3], colors[COLOR_VECTOR_SIZE].srgb_channels[3]) + 0.05);
     return color_contrast;
 }
 
@@ -216,11 +229,12 @@ void output_report (const bool file_io, const vector<Color> colors, double contr
     }
 
     report << "Colors evaluated (RGB): ";
-    for (int i = 0; i < colors.size(); i++) {
-        if (i == colors.size() - 1) {
+    for (int i = 0; i < COLOR_VECTOR_SIZE; i++) {
+        if (i == COLOR_VECTOR_SIZE - 1) {
             report << colors[i].rgb_channels[0] << " " << colors[i].rgb_channels[1] << " " << colors[i].rgb_channels[2] << "\n";
         } else if (i % 5 == 0) { // goes to newline every 5 colors
-            report << colors[i].rgb_channels[0] << " " << colors[i].rgb_channels[1] << " " << colors[i].rgb_channels[2] << " and" << "\n                        ";
+            report << colors[i].rgb_channels[0] << " " << colors[i].rgb_channels[1] << " " << colors[i].rgb_channels[2]
+                    << " and" << "\n                        ";
         } else {
             report << colors[i].rgb_channels[0] << " " << colors[i].rgb_channels[1] << " " << colors[i].rgb_channels[2] << " and ";
         }
