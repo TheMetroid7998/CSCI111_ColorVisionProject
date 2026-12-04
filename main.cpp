@@ -15,7 +15,9 @@ void output_report (bool file_io, vector<Color> colors, double contrast_score);
 
 const filesystem::path DEFAULT_FILE_PATH ("../colors.txt");
 static constexpr int COLOR_VECTOR_LIMIT = 10;
-static int COLOR_VECTOR_SIZE = -1; // initialized to an invalid choice; should be equal to colors.size()
+static constexpr int BASE_DEC = 10;
+static constexpr int BASE_HEX = 16;
+static int COLOR_VECTOR_SIZE = -1; // initialized to an invalid choice; should be equal to colors.size() when set
 static struct {
     double lvl_AAA = 7.0;
     double lvl_AA = 4.5;
@@ -48,8 +50,8 @@ int main() {
         user_color_file.open(DEFAULT_FILE_PATH);
     } else {
         cout << "RGB colors must be three integers separated by whitespaces and between 0-255.\n"
-            "HEX colors must be in six digit format (optionally with '#' or '0x' prefixes).\n"
-            "Examples: '157 34 53', '0 0 0', '0x9D2235', '#75787b'\n\n";
+                "HEX colors must be in six digit format (optionally with '#' or '0x' prefixes).\n"
+                "Examples: '157 34 53', '0 0 0', '0x9D2235', '#75787b'\n\n";
     }
 
     string color_input;
@@ -75,13 +77,13 @@ int main() {
             }
 
             if (!colors[i].input_preflight(color_input,format_base)) {
-                goto bad_input; // be careful with goto, I think it works ok here
+                goto bad_input; // skips validation and conversion sequences
             }
 
-            if (format_base == Color::BASE_HEX) {
+            if (format_base == BASE_HEX) {
                 string hex_converted = Color::hex_to_dec(color_input);
                 valid_color_format = colors[i].rgb_validator(hex_converted);
-            } else if (format_base == Color::BASE_DEC) {
+            } else if (format_base == BASE_DEC) {
                 valid_color_format = colors[i].rgb_validator(color_input);
             } else {
                 cout << "[ERROR]: Input format could not be determined!\n";
@@ -119,7 +121,7 @@ int main() {
         cout << "\nThese colors have very low contrast. You should pick some better colors.\n";
     }
 
-    if (file_io) {
+    if (file_io) { // only creates report when reading from file because I said so that's why
         user_color_file.close();
         output_report(file_io, colors, contrast_score);
     }
@@ -136,7 +138,7 @@ bool file_preflight(bool& file_io, const filesystem::path& file_path) {
         if (io_choice == 'Y' || io_choice == 'y') {
             file_io = true;
             cout << "Colors must be entered in a text document named 'colors.txt' in the root directory.\n"
-                "Currently, only the first ten colors found will be read from the file due to budget cuts." << endl;
+                    "Currently, only the first ten colors found will be read from the file due to budget cuts." << endl;
         } else if (io_choice == 'N' || io_choice == 'n') {
             file_io = false;
             return false;
@@ -168,12 +170,12 @@ bool file_preflight(bool& file_io, const filesystem::path& file_path) {
     if (file_io) {
 
         if (!filesystem::exists(file_path)) { // Check if file exists
-            cout << "ERROR: A readable file was not found at  " << file_path << "!\n";
+            cout << "[ERROR] A readable file was not found at  " << file_path << "!\n";
             return false;
         }
 
         if (filesystem::file_size(file_path) == 0) { // Check if file is not empty
-            cout << "ERROR: The file found at " << file_path << " contains no data!\n ";
+            cout << "[ERROR] The file found at " << file_path << " contains no data!\n ";
             return false;
         }
 
@@ -197,6 +199,7 @@ double contrast_calculator(vector<Color> &colors) {
     // TODO: Make a proper contrast calculation
     // This is just a basic implementation that calculates the maximum possible contrast in the colors provided
     double color_contrast = (max(colors[0].srgb_channels[3], colors[COLOR_VECTOR_SIZE].srgb_channels[3]) + 0.05) / (min(colors[0].srgb_channels[3], colors[COLOR_VECTOR_SIZE].srgb_channels[3]) + 0.05);
+
     return color_contrast;
 }
 
@@ -230,8 +233,7 @@ void output_report (const bool file_io, const vector<Color> colors, double contr
         if (i == COLOR_VECTOR_SIZE - 1) {
             report << colors[i].rgb_channels[0] << " " << colors[i].rgb_channels[1] << " " << colors[i].rgb_channels[2] << "\n";
         } else if (i % 5 == 0) { // goes to newline every 5 colors
-            report << colors[i].rgb_channels[0] << " " << colors[i].rgb_channels[1] << " " << colors[i].rgb_channels[2]
-                    << " and" << "\n                        ";
+            report << colors[i].rgb_channels[0] << " " << colors[i].rgb_channels[1] << " " << colors[i].rgb_channels[2] << " and" << "\n                        ";
         } else {
             report << colors[i].rgb_channels[0] << " " << colors[i].rgb_channels[1] << " " << colors[i].rgb_channels[2] << " and ";
         }
