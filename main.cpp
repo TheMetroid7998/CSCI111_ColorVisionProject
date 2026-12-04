@@ -63,8 +63,26 @@ int main() {
 
         do {
             if (file_io) {
-                getline(user_color_file, color_input);
-                cout << "Read color '" << color_input << "' from file " << DEFAULT_FILE_PATH << ".\n" << endl;
+                if (!user_color_file.eof()) { // check if at end of file
+                    getline(user_color_file, color_input);
+                    cout << "Read color '" << color_input << "' from file " << DEFAULT_FILE_PATH << ".\n" << endl;
+                } else {
+                    cout << "[WARNING] Reached end of file. Could not read additional colors from file" << DEFAULT_FILE_PATH << ".\n";
+                    char eof_choice;
+                    do {
+                        cout << "Continue and fall back to manual CLI input [Y/N]?\n";
+                        cin >> eof_choice;
+                        if (eof_choice == 'Y' || eof_choice == 'y') {
+                            cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // clear input buffer
+                            file_io = false;
+                            valid_color_format = false;
+                        } else if (eof_choice == 'N' || eof_choice == 'n') {
+                            exit (4);
+                        } else {
+                            cout << "Please make a valid choice ['Y' or 'N'].\n";
+                        }
+                    } while (eof_choice != 'y' || eof_choice != 'Y' || eof_choice != 'n' || eof_choice != 'N');
+                }
             } else {
                 cout << "Enter color values in RGB or HEX format for Color " << i+1 << " of " << COLOR_VECTOR_SIZE << ":" << endl;
                 getline(cin, color_input);
@@ -76,28 +94,24 @@ int main() {
                 //cout << "[DEBUG] REprinting 'color_input' in 'main'...\n" << color_input << "\n";
             }
 
-            if (!colors[i].input_preflight(color_input,format_base)) {
-                goto bad_input; // skips validation and conversion sequences
+            // only run conversion and validation if input preflight checks pass
+            if (colors[i].input_preflight(color_input,format_base)) {
+                if (format_base == BASE_HEX) {
+                    string hex_converted = Color::hex_to_dec(color_input);
+                    valid_color_format = colors[i].rgb_validator(hex_converted);
+                } else if (format_base == BASE_DEC) {
+                    valid_color_format = colors[i].rgb_validator(color_input);
+                } else {
+                    cout << "[ERROR]: Input format could not be determined!\n";
+                    cout << "[DEBUG] The value of 'input_base' is invalid.\n";
+                    valid_color_format = false; // asserts state, skips past invalid file entries or retries user input
+                }
             }
-
-            if (format_base == BASE_HEX) {
-                string hex_converted = Color::hex_to_dec(color_input);
-                valid_color_format = colors[i].rgb_validator(hex_converted);
-            } else if (format_base == BASE_DEC) {
-                valid_color_format = colors[i].rgb_validator(color_input);
-            } else {
-                cout << "[ERROR]: Input format could not be determined!\n";
-                cout << "[DEBUG] The value of 'input_base' is invalid.\n";
-                exit(2);
-            }
-
-            // label pointer used to skip validation if input fails basic checks
-            bad_input:
             if (!valid_color_format) {
                 cout << "\n[WARNING] Invalid input. Please try again or edit your file.\n";
                 cout << "[INFO] Examples of valid input: '157 34 53', '0 0 0', '0x9D2235', '#75787B'\n";
             }
-        } while (!valid_color_format);
+        } while (!valid_color_format); // should avoid incrementing color vector index unless checks succeed
     }
 
     cout << "\n[INFO] You have selected the following colors: ";
@@ -130,8 +144,7 @@ int main() {
 
 bool file_preflight(bool& file_io, const filesystem::path& file_path) {
     // file_path = DEFAULT_FILE_PATH (for now)
-    char io_choice = 'X'; // initialized to an invalid choice to keep loop running
-
+    char io_choice;
     do {
         cout << "Will you read your colors from a file [Y/N]?\n";
         cin >> io_choice;
@@ -145,7 +158,7 @@ bool file_preflight(bool& file_io, const filesystem::path& file_path) {
         } else {
             cout << "Please make a valid choice ['Y' or 'N'].\n";
         }
-    } while (io_choice == 'X');
+    } while (io_choice != 'y' || io_choice != 'Y' || io_choice != 'n' || io_choice != 'N');
 
     /*
     // save custom paths for later
@@ -203,7 +216,7 @@ double contrast_calculator(vector<Color> &colors) {
     return color_contrast;
 }
 
-void output_report (const bool file_io, const vector<Color> colors, double contrast_score) {
+void output_report (const bool file_io, const vector<Color> &colors, double contrast_score) {
     filesystem::path report_path("../report.txt");
     ofstream report(report_path);
 
