@@ -63,7 +63,6 @@ bool Color::input_preflight(string& color_input, int& format_base) {
     else {
         for (char c : color_input) {
             if (!isdigit(c) && !isspace(c)) {
-                // cout << "[DEBUG] PROBLEM: Invalid HEX or DEC input!.\n";
                 return false;
             }
         }
@@ -74,7 +73,7 @@ bool Color::input_preflight(string& color_input, int& format_base) {
 }
 
 // SOURCE DISCLAIMER: This code was adapted from https://www.geeksforgeeks.org/cpp/convert-hexadecimal-to-decimal-in-cpp/
-string Color::hex_to_dec(const string color_input) { // Don't make it a reference, it is read-only here.
+string Color::hex_to_dec(const string color_input) {
     string converted_output;
 
     string rgb_hex[3];
@@ -120,7 +119,6 @@ bool Color::rgb_validator(const string color_input) {
 
     // Require 3 valid integers, fails if at least 3 integers cannot be parsed from input stringstream
     if (!(rgb >> r >> g >> b)) {
-        //cout << "[DEBUG] RGB integer checks failed!\nReason: integers could not be parsed.\n";
         return false;
     }
 
@@ -132,14 +130,12 @@ bool Color::rgb_validator(const string color_input) {
 
     // Reject values outside 0-255
     if (r < 0 || r > 255 || g < 0 || g > 255 || b < 0 || b > 255) {
-        //cout << "[DEBUG] RGB integer checks failed!\nReason: an integer(s) fell outside 0 - 255 range.\n";
         return false;
     }
 
     // Reject extraneous input beyond 3 integers
     string extra;
     if (rgb >> extra) {
-        //cout << "[DEBUG] RGB checks failed!\nReason: extraneous data after rgb int parsing.\n";
         return false;
     }
 
@@ -165,7 +161,7 @@ void Color::rgb_to_srgb() {
 }
 
 vector<int> Color::get_RGB() {
-    vector<int> rgb_colors; // size 3
+    vector<int> rgb_colors;
     for (int color : rgb_channels) {
         rgb_colors.push_back(color);
     }
@@ -173,7 +169,7 @@ vector<int> Color::get_RGB() {
 }
 
 vector<double> Color::get_SRGB() {
-    vector<double> srgb_colors; // size 4
+    vector<double> srgb_colors;
     for (double color : srgb_channels) {
         srgb_colors.push_back(color);
     }
@@ -183,7 +179,7 @@ vector<double> Color::get_SRGB() {
 /*
 // source: https://stackoverflow.com/a/56678483
 void Color::luminance_to_lightness(double (&srgb)[4]) {
-    double l = srgb[3]; // remember that srgb[3] references the 4th spot!
+    double l = srgb[3];
     if (l <= (216.0/24389.0)) {
         srgb[3] = l * (24389.0/27.0);
     } else {

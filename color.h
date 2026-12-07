@@ -10,9 +10,9 @@ private:
     static constexpr int BASE_DEC = 10;
     static constexpr int BASE_HEX = 16;
     struct WCAG{
-        static double r_lum; // 0.2126;
-        static double g_lum; // 0.7152;
-        static double b_lum; // 0.0722;
+        static double r_lum;
+        static double g_lum;
+        static double b_lum;
     } ;
 
     int rgb_channels[3];

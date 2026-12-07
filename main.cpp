@@ -21,12 +21,11 @@ static constexpr struct {
     double lvl_AAA = 7.0;
     double lvl_AA = 4.5;
 } WCAG;
-static int COLOR_VECTOR_SIZE = -1; // initialized to an invalid choice; should be equal to colors.size() when set
+static int COLOR_VECTOR_SIZE = -1;
 
 
 int main() {
     cout << "\nThis program will evaluate up to " << COLOR_VECTOR_LIMIT << " colors based on WCAG 2.x.\n";
-
     do {
         cout << "Enter how many colors you will evaluate:\n";
         cin >> COLOR_VECTOR_SIZE;
@@ -116,12 +115,6 @@ int main() {
     for (int i = 0; i < COLOR_VECTOR_SIZE; i++) {
         vector<int> rgb_colors = colors[i].get_RGB();
 
-        /*
-        if (i == COLOR_VECTOR_SIZE - 1) {
-            cout << colors[i].rgb_channels[0] << " " << colors[i].rgb_channels[1] << " " << colors[i].rgb_channels[2] << "\n";
-        } else {
-            cout << colors[i].rgb_channels[0] << " " << colors[i].rgb_channels[1] << " " << colors[i].rgb_channels[2] << " and ";
-        } */
         if (i == COLOR_VECTOR_SIZE - 1) {
             cout << rgb_colors[0] << " " << rgb_colors[1] << " " << rgb_colors[2] << "\n";
         } else {
