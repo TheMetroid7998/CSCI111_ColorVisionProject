@@ -1,8 +1,11 @@
 #include "color.h"
-#include "main.cpp"
 #include <sstream>
 #include <cmath>
 #include <string>
+
+double Color::WCAG::r_lum = 0.2126;
+double Color::WCAG::g_lum = 0.7152;
+double Color::WCAG::b_lum = 0.0722;
 
 Color::Color(): rgb_channels(), srgb_channels() {
     rgb_channels[3] = {0};
@@ -22,14 +25,12 @@ bool Color::input_preflight(string& color_input, int& format_base) {
     // check if string is empty
     // do this AFTER removing leading/trailing spaces in case of stupid user
     if (color_input.empty()) {
-        cout << "[DEBUG] PROBLEM: 'color_input' is empty after removing extra spaces.\n";
         return false;
     }
 
     // check if string is long enough to hold a minimum valid RGB triad or HEX string
     // HEX has to have at least 6 chars, DEC could technically fit in 5 chars
     if (color_input.size() < 5) {
-        cout << "[DEBUG] PROBLEM: 'color_input' size is less than 5 after removing spaces.\n";
         return false;
     }
 
@@ -159,6 +160,24 @@ void Color::rgb_to_srgb() {
             srgb_channels[j] = pow(((k + 0.055) / 1.055), 2.4);
         }
     }
+    // calculates relative luminance
+    srgb_channels[3] = (srgb_channels[0] * WCAG::r_lum) + (srgb_channels[1] * WCAG::g_lum) + (srgb_channels[2] * WCAG::b_lum);
+}
+
+vector<int> Color::get_RGB() {
+    vector<int> rgb_colors; // size 3
+    for (int color : rgb_channels) {
+        rgb_colors.push_back(color);
+    }
+    return rgb_colors;
+}
+
+vector<double> Color::get_SRGB() {
+    vector<double> srgb_colors; // size 4
+    for (double color : srgb_channels) {
+        srgb_colors.push_back(color);
+    }
+    return srgb_colors;
 }
 
 /*
