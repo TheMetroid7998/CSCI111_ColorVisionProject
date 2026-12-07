@@ -1,0 +1,188 @@
+#include "color.h"
+#include <sstream>
+#include <cmath>
+#include <string>
+
+double Color::WCAG::r_lum = 0.2126;
+double Color::WCAG::g_lum = 0.7152;
+double Color::WCAG::b_lum = 0.0722;
+
+Color::Color(): rgb_channels(), srgb_channels() {
+    rgb_channels[3] = {0};
+    srgb_channels[4] = {0};
+}
+
+bool Color::input_preflight(string& color_input, int& format_base) {
+    // remove leading spaces
+    while (!color_input.empty() && isspace(color_input.front())) {
+        color_input.erase(0, 1);
+    }
+    // remove trailing spaces
+    while (!color_input.empty() && isspace(color_input.back())) {
+        color_input.pop_back();
+    }
+
+    // check if string is empty
+    // do this AFTER removing leading/trailing spaces in case of stupid user
+    if (color_input.empty()) {
+        return false;
+    }
+
+    // check if string is long enough to hold a minimum valid RGB triad or HEX string
+    // HEX has to have at least 6 chars, DEC could technically fit in 5 chars
+    if (color_input.size() < 5) {
+        return false;
+    }
+
+    // remove hexadecimal prefixes if they exist
+    if (!color_input.empty() && color_input.front() == '#' ) {
+        color_input.erase(0, 1);
+    } else if (color_input.size() > 2 && color_input[0] == '0' && (color_input[1] == 'x' || color_input[1] == 'X') ) {
+        color_input.erase(0,2);
+    }
+
+    // Check for potential valid HEX input based on length after trimming
+    bool valid_hex = (color_input.size() == 6);
+    if (valid_hex) {
+        for (char c : color_input) {
+            if (!isxdigit(c)) {
+                valid_hex = false;
+                break;
+            }
+        }
+    }
+
+    if (valid_hex) {
+        // Since we have validated it as HEX, convert all alphabetical characters to uppercase
+        // This makes it easier to handle the conversion from HEX to DEC later
+        for (char& c : color_input) {
+            c = (char)toupper(c);
+        }
+        format_base = BASE_HEX; // already checked above. applying confirmation here to skip DEC if needed
+    }
+    else {
+        for (char c : color_input) {
+            if (!isdigit(c) && !isspace(c)) {
+                return false;
+            }
+        }
+        format_base = BASE_DEC;
+        // if it's not HEX and all chars are valid (not counting syntax), then it must be DEC
+    }
+    return true;
+}
+
+// SOURCE DISCLAIMER: This code was adapted from https://www.geeksforgeeks.org/cpp/convert-hexadecimal-to-decimal-in-cpp/
+string Color::hex_to_dec(const string color_input) {
+    string converted_output;
+
+    string rgb_hex[3];
+    for (int c = 0; c < 6; c+=2) {
+        rgb_hex[c/2] += color_input[c];
+        rgb_hex[c/2] += color_input[c+1];
+    }
+
+    for (int i = 0; i <= 2; i++){
+        string hex_val;
+        hex_val = rgb_hex[i]; // writes the hex pair at the iteration index to hex_val
+
+        int dec_val = 0;
+        for (int j = 1, base = 1; j >= 0; j--, base += 15) {
+            int digit = 0;
+
+            // HEX input was already converted to uppercase alphanumeric in 'preflight'
+            if (hex_val[j] >= '0' && hex_val[j] <= '9') {
+                // Comparison works bc C++ compares ASCII codes, which are sequential
+                digit = hex_val[j] - '0';
+                // ASCII character codes are offset by 48, which corresponds to the character '0'
+                // Subtracting the ASCII character code offset gives the numerical integer value
+            } else if (hex_val[j] >= 'A' && hex_val[j] <= 'F') {
+                digit = hex_val[j] - 'A' + 10;
+                // Subtracts offset of 65 for 'A' and corrects offset to 55
+                // Easier to figure out than `digit = hex_val[j] - '7'`
+            }
+            dec_val += digit * base;
+        }
+
+        string dec_str = std::to_string(dec_val);
+        converted_output.append(dec_str);
+        if (i != 2) { // for every loop except the final one, add a space to separate the converted triads
+            converted_output.append(" ");
+        }
+    }
+    return converted_output;
+}
+
+bool Color::rgb_validator(const string color_input) {
+    std::stringstream rgb(color_input);
+    int r, g, b;
+
+    // Require 3 valid integers, fails if at least 3 integers cannot be parsed from input stringstream
+    if (!(rgb >> r >> g >> b)) {
+        return false;
+    }
+
+    /* newer version that I haven't tested extensively yet.
+    rgb >> r >> g >> b >> ws;
+    if (!rgb.eof()) {
+        return false;
+    } */
+
+    // Reject values outside 0-255
+    if (r < 0 || r > 255 || g < 0 || g > 255 || b < 0 || b > 255) {
+        return false;
+    }
+
+    // Reject extraneous input beyond 3 integers
+    string extra;
+    if (rgb >> extra) {
+        return false;
+    }
+
+    rgb_channels[0] = r;
+    rgb_channels[1] = g;
+    rgb_channels[2] = b;
+    return true;
+}
+
+// Source: https://www.w3.org/WAI/GL/wiki/Relative_luminance, https://adamjberkowitz.com/blog/post/how-to-calculate-color-contrast
+void Color::rgb_to_srgb() {
+    // j = the channel of the individual color --> Red (0), Green (1), or Blue (2)
+    for (int j = 0; j < 3; j++) {
+        double k = rgb_channels[j] / 255.0;
+        if (k <= 0.03928) {
+            srgb_channels[j] = k / 12.92;
+        } else {
+            srgb_channels[j] = pow(((k + 0.055) / 1.055), 2.4);
+        }
+    }
+    // calculates relative luminance
+    srgb_channels[3] = (srgb_channels[0] * WCAG::r_lum) + (srgb_channels[1] * WCAG::g_lum) + (srgb_channels[2] * WCAG::b_lum);
+}
+
+vector<int> Color::get_RGB() {
+    vector<int> rgb_colors;
+    for (int color : rgb_channels) {
+        rgb_colors.push_back(color);
+    }
+    return rgb_colors;
+}
+
+vector<double> Color::get_SRGB() {
+    vector<double> srgb_colors;
+    for (double color : srgb_channels) {
+        srgb_colors.push_back(color);
+    }
+    return srgb_colors;
+}
+
+/*
+// source: https://stackoverflow.com/a/56678483
+void Color::luminance_to_lightness(double (&srgb)[4]) {
+    double l = srgb[3];
+    if (l <= (216.0/24389.0)) {
+        srgb[3] = l * (24389.0/27.0);
+    } else {
+        srgb[3] = pow(l, (1/3)) * 116 - 16;
+    }
+} */
