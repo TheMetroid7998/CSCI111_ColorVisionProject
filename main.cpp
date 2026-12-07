@@ -11,20 +11,18 @@ using namespace std;
 
 bool file_preflight(bool& file_io, const filesystem::path& file_path);
 double contrast_calculator(vector<Color> &colors);
-void output_report (bool file_io, vector<Color> colors, double contrast_score);
+void output_report (bool file_io, bool eof_fallback, vector<Color> &colors, double contrast_score);
 
 const filesystem::path DEFAULT_FILE_PATH ("../colors.txt");
 static constexpr int COLOR_VECTOR_LIMIT = 10;
 static constexpr int BASE_DEC = 10;
 static constexpr int BASE_HEX = 16;
-static int COLOR_VECTOR_SIZE = -1; // initialized to an invalid choice; should be equal to colors.size() when set
-static struct {
+static constexpr struct {
     double lvl_AAA = 7.0;
     double lvl_AA = 4.5;
-    double r_lum = 0.2126;
-    double g_lum = 0.7152;
-    double b_lum = 0.0722;
 } WCAG;
+static int COLOR_VECTOR_SIZE = -1; // initialized to an invalid choice; should be equal to colors.size() when set
+
 
 int main() {
     cout << "\nThis program will evaluate up to " << COLOR_VECTOR_LIMIT << " colors based on WCAG 2.x.\n";
@@ -45,6 +43,7 @@ int main() {
     }
 
     bool file_io;
+    bool eof_fallback = false;
     ifstream user_color_file; // Creates file object but does not open anything before user choice
     if (file_preflight(file_io, DEFAULT_FILE_PATH)) {
         user_color_file.open(DEFAULT_FILE_PATH);
@@ -55,19 +54,19 @@ int main() {
     }
 
     string color_input;
+    cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // clear input buffer
     for (int i = 0; i < COLOR_VECTOR_SIZE; i++) {
         bool valid_color_format = false;
         int format_base = 0; // initialized here so that it's reset with each loop
         color_input.clear(); // clear color input string
-        cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // clear input buffer
 
         do {
             if (file_io) {
                 if (!user_color_file.eof()) { // check if at end of file
                     getline(user_color_file, color_input);
-                    cout << "Read color '" << color_input << "' from file " << DEFAULT_FILE_PATH << ".\n" << endl;
+                    cout << "Read color '" << color_input << "' from file " << DEFAULT_FILE_PATH << ".\n";
                 } else {
-                    cout << "[WARNING] Reached end of file. Could not read additional colors from file" << DEFAULT_FILE_PATH << ".\n";
+                    cout << "\n[WARNING] Reached end of file. Could not read additional colors from file " << DEFAULT_FILE_PATH << ".\n";
                     char eof_choice;
                     do {
                         cout << "Continue and fall back to manual CLI input [Y/N]?\n";
@@ -75,23 +74,22 @@ int main() {
                         if (eof_choice == 'Y' || eof_choice == 'y') {
                             cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // clear input buffer
                             file_io = false;
-                            valid_color_format = false;
+                            eof_fallback = true;
+                            break;
                         } else if (eof_choice == 'N' || eof_choice == 'n') {
-                            exit (4);
+                            exit (5);
                         } else {
                             cout << "Please make a valid choice ['Y' or 'N'].\n";
                         }
                     } while (eof_choice != 'y' || eof_choice != 'Y' || eof_choice != 'n' || eof_choice != 'N');
                 }
             } else {
-                cout << "Enter color values in RGB or HEX format for Color " << i+1 << " of " << COLOR_VECTOR_SIZE << ":" << endl;
+                cout << "\nEnter color values in RGB or HEX format for Color " << i+1 << " of " << COLOR_VECTOR_SIZE << ":" << endl;
                 getline(cin, color_input);
-                //cout << "[DEBUG] Printing 'color_input' in 'main'...\n" << color_input << "\n";
                 if (!cin) {
                     cout << "[ERROR]: 'std::cin' failed!\n";
                     exit(4);
                 }
-                //cout << "[DEBUG] REprinting 'color_input' in 'main'...\n" << color_input << "\n";
             }
 
             // only run conversion and validation if input preflight checks pass
@@ -108,7 +106,7 @@ int main() {
                 }
             }
             if (!valid_color_format) {
-                cout << "\n[WARNING] Invalid input. Please try again or edit your file.\n";
+                cout << "\n[WARNING] Invalid input. Please try again.\n";
                 cout << "[INFO] Examples of valid input: '157 34 53', '0 0 0', '0x9D2235', '#75787B'\n";
             }
         } while (!valid_color_format); // should avoid incrementing color vector index unless checks succeed
@@ -116,15 +114,23 @@ int main() {
 
     cout << "\n[INFO] You have selected the following colors: ";
     for (int i = 0; i < COLOR_VECTOR_SIZE; i++) {
-        if (i == COLOR_VECTOR_SIZE - 1) { // else colors.size() -1
+        vector<int> rgb_colors = colors[i].get_RGB();
+
+        /*
+        if (i == COLOR_VECTOR_SIZE - 1) {
             cout << colors[i].rgb_channels[0] << " " << colors[i].rgb_channels[1] << " " << colors[i].rgb_channels[2] << "\n";
         } else {
             cout << colors[i].rgb_channels[0] << " " << colors[i].rgb_channels[1] << " " << colors[i].rgb_channels[2] << " and ";
+        } */
+        if (i == COLOR_VECTOR_SIZE - 1) {
+            cout << rgb_colors[0] << " " << rgb_colors[1] << " " << rgb_colors[2] << "\n";
+        } else {
+            cout << rgb_colors[0] << " " << rgb_colors[1] << " " << rgb_colors[2] << " and ";
         }
     }
 
     double contrast_score = contrast_calculator(colors);
-    cout << "Contrast Ratio: " << contrast_score << ":1\n";
+    cout << "[INFO] Contrast Ratio: " << contrast_score << ":1\n";
     // contrast score goes from 1:1 to 21:1
 
     if (contrast_score >= WCAG.lvl_AAA) { // contrast greater than 7:1
@@ -135,15 +141,14 @@ int main() {
         cout << "\nThese colors have very low contrast. You should pick some better colors.\n";
     }
 
-    if (file_io) { // only creates report when reading from file because I said so that's why
+    if (file_io || eof_fallback) { // only creates report when reading from file because I said so that's why
         user_color_file.close();
-        output_report(file_io, colors, contrast_score);
+        output_report(file_io, eof_fallback, colors, contrast_score);
     }
     return 0;
 }
 
 bool file_preflight(bool& file_io, const filesystem::path& file_path) {
-    // file_path = DEFAULT_FILE_PATH (for now)
     char io_choice;
     do {
         cout << "Will you read your colors from a file [Y/N]?\n";
@@ -151,7 +156,8 @@ bool file_preflight(bool& file_io, const filesystem::path& file_path) {
         if (io_choice == 'Y' || io_choice == 'y') {
             file_io = true;
             cout << "Colors must be entered in a text document named 'colors.txt' in the root directory.\n"
-                    "Currently, only the first ten colors found will be read from the file due to budget cuts." << endl;
+                    "Currently, only the first ten colors found will be read from the file due to budget cuts.\n" << endl;
+            break;
         } else if (io_choice == 'N' || io_choice == 'n') {
             file_io = false;
             return false;
@@ -160,33 +166,11 @@ bool file_preflight(bool& file_io, const filesystem::path& file_path) {
         }
     } while (io_choice != 'y' || io_choice != 'Y' || io_choice != 'n' || io_choice != 'N');
 
-    /*
-    // save custom paths for later
     if (file_io) {
-        io_choice = 'X';
-        filesystem::path user_file_path;
-
-        cout << "Is your file located at " << file_path << " [Y/N]?\n";
-        if (io_choice == 'N' || io_choice == 'n') {
-            while (file_path.empty() || file_path == "\"../colors.txt\"") {
-                cin >> user_file_path;
-            }
-            user_file_path = file_path;
-        } else if (io_choice == 'Y' || io_choice == 'y') {
-            return true;
-        } else {
-            cout << "Please make a valid choice ['Y' or 'N'].\n";
-        }
-    }
-    */
-
-    if (file_io) {
-
         if (!filesystem::exists(file_path)) { // Check if file exists
             cout << "[ERROR] A readable file was not found at  " << file_path << "!\n";
             return false;
         }
-
         if (filesystem::file_size(file_path) == 0) { // Check if file is not empty
             cout << "[ERROR] The file found at " << file_path << " contains no data!\n ";
             return false;
@@ -200,23 +184,22 @@ bool file_preflight(bool& file_io, const filesystem::path& file_path) {
 
 // Source: https://www.w3.org/WAI/GL/wiki/Relative_luminance, https://adamjberkowitz.com/blog/post/how-to-calculate-color-contrast
 double contrast_calculator(vector<Color> &colors) {
-    // Converts RGB values to sRGB for each color
+    vector<double> srgb_lum;
     for (Color &color : colors) {
         color.rgb_to_srgb();
-    }
-    // Calculates relative luminance for each color
-    for (Color &color : colors) {
-        color.srgb_channels[3] = (color.srgb_channels[0] * WCAG.r_lum) + (color.srgb_channels[1] * WCAG.g_lum) + (color.srgb_channels[2] * WCAG.b_lum);
+
+        vector<double> srgb_colors = color.get_SRGB();
+        srgb_lum.push_back(srgb_colors[3]);
     }
 
     // TODO: Make a proper contrast calculation
     // This is just a basic implementation that calculates the maximum possible contrast in the colors provided
-    double color_contrast = (max(colors[0].srgb_channels[3], colors[COLOR_VECTOR_SIZE].srgb_channels[3]) + 0.05) / (min(colors[0].srgb_channels[3], colors[COLOR_VECTOR_SIZE].srgb_channels[3]) + 0.05);
+    double color_contrast = (max(srgb_lum[0], srgb_lum[COLOR_VECTOR_SIZE - 1]) + 0.05) / (min(srgb_lum[0], srgb_lum[COLOR_VECTOR_SIZE - 1]) + 0.05);
 
     return color_contrast;
 }
 
-void output_report (const bool file_io, const vector<Color> &colors, double contrast_score) {
+void output_report (const bool file_io, bool eof_fallback, vector<Color> &colors, double contrast_score) {
     filesystem::path report_path("../report.txt");
     ofstream report(report_path);
 
@@ -237,23 +220,25 @@ void output_report (const bool file_io, const vector<Color> &colors, double cont
 
     if (file_io) {
         report << "Input method: FILE\n";
+    } else if (eof_fallback) {
+        report << "Input method: FILE + CLI\n";
+        report << "Note: fallback event triggered.\n";
     } else {
         report << "Input method: CLI\n";
     }
 
     report << "Colors evaluated (RGB): ";
     for (int i = 0; i < COLOR_VECTOR_SIZE; i++) {
+        vector<int> rgb_colors = colors[i].get_RGB();
+
         if (i == COLOR_VECTOR_SIZE - 1) {
-            report << colors[i].rgb_channels[0] << " " << colors[i].rgb_channels[1] << " " << colors[i].rgb_channels[2] << "\n";
-        } else if (i % 5 == 0) { // goes to newline every 5 colors
-            report << colors[i].rgb_channels[0] << " " << colors[i].rgb_channels[1] << " " << colors[i].rgb_channels[2] << " and" << "\n                        ";
+            report << rgb_colors[0] << " " << rgb_colors[1] << " " << rgb_colors[2] << "\n";
         } else {
-            report << colors[i].rgb_channels[0] << " " << colors[i].rgb_channels[1] << " " << colors[i].rgb_channels[2] << " and ";
+            report << rgb_colors[0] << " " << rgb_colors[1] << " " << rgb_colors[2] << " and ";
         }
     }
 
-    report << "Contrast evaluation: " << contrast_score << ":1\n";
-    //report << "(Contrast ratios range from 1:1 to 21:1, higher ratios indicate higher contrast and generally better visibility.)\n\n";
+    report << "Contrast: " << contrast_score << ":1\n";
 
     cout << "A report has been generated at " << report_path << endl;
     report.close();
