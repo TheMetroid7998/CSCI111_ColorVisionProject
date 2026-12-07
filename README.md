@@ -13,24 +13,22 @@ This program compares up to ten colors to determine a measurement of contrast an
 - Bumped CMAKE to C++20.
 - Refactored user data storage to utilize a more flexible object-oriented implementation.
 - Refactored input collection.
+- Color contrast regression.
 
-### New in v1.5:
+### Added in v1.5:
 - Added support for loading colors from a text file.
 - Added support for outputting session results to a text file.
 - Bumped CMAKE to C++17.
 
-### New in v1.4:
+### Added in v1.4:
  - Replaced basic contrast calculation with a more advanced version to calculate contrast using luminance-normalized colors; based on WCAG 2.x.
 
-### New in v1.3:
+### Added in v1.3:
  - Support for HEX input!
  - Refactored input validation for more advanced RGB and HEX validation.
  - More robust error output.
  - MISC fixes.
 
-### To be added in v2.x:
- - Support for color blindness conditions evaluation.
- - More robust file I/O support.
 
 ## Example Output:
 ```
